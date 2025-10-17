@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agentic AI University Navigator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@google/genai"></script>
+    
+    <style>
+        /* CSS Styling for Dark Theme and Custom Table */
+        .neon-text { text-shadow: 0 0 5px #38bdf8, 0 0 10px #38bdf8, 0 0 15px #38bdf8, 0 0 20px #a5f3fc; }
+        .btn-gradient { background-image: linear-gradient(to right, #3b82f6, #0ea5e9, #3b82f6); background-size: 200% auto; transition: background-position 0.5s ease, transform 0.3s; }
+        .btn-gradient:hover { background-position: right center; transform: scale(1.05); }
+        .page-content { display: none; } 
+
+        /* Layout */
+        body { background-color: #111827; color: #f3f4f6; font-family: sans-serif; min-height: 100vh; }
+        .app-container { min-height: 100vh; }
+        .sidebar { width: 250px; background-color: #1f2937; padding: 1.5rem; border-right: 1px solid #374151; }
+        .nav-item { display: block; padding: 0.75rem; border-radius: 0.5rem; font-size: 1.125rem; margin-bottom: 0.5rem; transition: background-color 0.15s; }
+        .nav-item:hover { background-color: #374151; }
+        .nav-item.active { background-color: #2563eb; color: white; }
+
+        /* Chat Styles (Reflecting user's image aesthetics) */
+        #chat-box { flex-grow: 1; overflow-y: auto; max-height: calc(100vh - 180px); min-height: 400px; display: flex; flex-direction: column; gap: 10px; background-color: #1f2937; border-radius: 0.5rem; }
+        .msg { padding: 8px 12px; border-radius: 15px; max-width: 80%; line-height: 1.4; white-space: pre-wrap; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        .user-msg { background-color: #3b82f6; color: white; align-self: flex-end; margin-left: auto; } /* Blue Bubble */
+        .agent-msg { background-color: #4b5563; color: #f3f4f6; align-self: flex-start; } /* Dark Gray Bubble */
+        
+        /* Input area styling */
+        #query-form { display: flex; }
+        #user-input-field { flex-grow: 1; padding: 10px; border: 1px solid #4b5563; border-radius: 5px 0 0 5px; background: #374151; color: white; }
+        #send-button { padding: 10px 15px; border: none; background-color: #28a745; color: white; border-radius: 0 5px 5px 0; cursor: pointer; font-weight: bold; }
+
+        /* Custom Table Styling */
+        .policy-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 15px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
+        .policy-table th, .policy-table td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #4b5563; }
+        .policy-table th { background-color: #1f2937; color: #f3f4f6; font-weight: 600; text-transform: uppercase; }
+        .policy-table tr:nth-child(even) { background-color: #374151; }
+        .policy-table tr:hover { background-color: #4b5563; }
+        .policy-table tr:first-child th:first-child { border-top-left-radius: 8px; }
+        .policy-table tr:first-child th:last-child { border-top-right-radius: 8px; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+
+    <div id="landing-page" class="page-content min-h-screen flex items-center justify-center p-4" style="display: flex;">
+        <div class="max-w-4xl w-full mx-auto bg-gray-800 p-8 md:p-12 rounded-xl shadow-2xl border border-gray-700 text-center">
+            <header class="mb-12">
+                <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight text-white mb-4">
+                    <span class="neon-text">University Policy Agent</span>
+                </h1>
+                <p class="text-xl md:text-2xl text-cyan-400 font-light">
+                    Your AI Navigator for University Policies & Resources.
+                </p>
+            </header>
+            <div class="text-center">
+                <p class="text-gray-200 text-lg mb-6">
+                    Ready to navigate complex university information effortlessly?
+                </p>
+                <button onclick="navigate('dashboard')" class="btn-gradient inline-block">
+                    START CHATTING NOW
+                </button>
+            </div>
+            <footer class="mt-12 text-sm text-gray-500 pt-6 border-t border-gray-700">
+                <p>Agentic AI Project | Powered by Gemini 2.5 Flash</p>
+            </footer>
+        </div>
+    </div>
+
+    <div id="app-container" class="page-content flex">
+        
+        <aside class="sidebar flex flex-col">
+            <h2 class="text-2xl font-bold text-cyan-400 mb-6 text-center">Navigator</h2>
+            <nav>
+                <a href="#" onclick="navigate('dashboard')" class="nav-item">🏠 Dashboard</a>
+                <a href="#" onclick="navigate('chat')" class="nav-item">🗣️ Policy Q&A Chat</a>
+                <a href="#" onclick="navigate('policies')" class="nav-item">📄 Policy Search (F1)</a>
+                <a href="#" onclick="navigate('calendar')" class="nav-item">📅 Academic Calendar (F2)</a>
+                <a href="#" onclick="navigate('resources')" class="nav-item">📚 Resource Guides (F3)</a>
+                <a href="#" onclick="navigate('finance')" class="nav-item">💰 Financial Aid Info (F4)</a>
+                <a href="#" onclick="navigate('history')" class="nav-item">💾 Data History & Feedback (F5)</a>
+            </nav>
+        </aside>
+
+        <main class="flex-grow p-8">
+            <h1 id="page-title" class="text-4xl font-bold mb-6 text-white border-b border-gray-700 pb-3">Dashboard Home</h1>
+            
+            <div id="dashboard" class="page-content">
+                <p class="text-xl text-gray-300">Welcome to the Parent AI Knowledge Base. Use the navigation panel on the left to access all university information and the main Q&A chat agent.</p>
+                <div class="grid grid-cols-2 gap-6 mt-8">
+                    <div class="bg-gray-800 p-6 rounded-lg border-l-4 border-cyan-500">
+                        <h3 class="text-lg font-semibold text-cyan-400">Total Queries Stored</h3>
+                        <p id="query-count" class="text-3xl font-bold mt-1">0</p>
+                    </div>
+                    <div class="bg-gray-800 p-6 rounded-lg border-l-4 border-blue-500">
+                        <h3 class="text-lg font-semibold text-blue-400">Total Feedback Received</h3>
+                        <p id="feedback-count" class="text-3xl font-bold mt-1">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="chat" class="page-content flex flex-col h-full">
+                <h2 class="text-2xl font-bold mb-4">University Policy Q&A (LLM)</h2>
+                <div id="chat-box" class="flex flex-col mb-4">
+                    </div>
+                
+                <form id="query-form" onsubmit="queryAgent(event)">
+                    <input type="text" id="user-input-field" placeholder="Type your query..." required>
+                    <button type="submit" id="send-button">Send</button>
+                </form>
+            </div>
+
+            <div id="history" class="page-content">
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                        <h3 class="text-2xl font-semibold mb-4">Submit Feedback</h3>
+                        <textarea id="feedback-text" rows="4" class="w-full p-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4" placeholder="Share your experience or suggestions for the agent..."></textarea>
+                        <button onclick="submitFeedback()" class="w-full btn-gradient">Submit Feedback</button>
+                        <p id="feedback-message" class="text-green-400 mt-2 hidden"></p>
+                    </div>
+
+                    <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                        <h3 class="text-2xl font-semibold mb-4">Stored Data History</h3>
+                        <p class="text-sm text-gray-400 mb-4">Data is stored locally in your browser (localStorage).</p>
+                        <div class="mb-6">
+                            <h4 class="text-xl font-semibold mb-2 text-cyan-400">Past Queries</h4>
+                            <div id="query-list" class="space-y-2 max-h-40 overflow-y-auto pr-2 bg-gray-700 p-2 rounded">
+                                <p class="text-gray-400">No past queries yet.</p>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-xl font-semibold mb-2 text-cyan-400">Feedback Submitted</h4>
+                            <div id="feedback-list" class="space-y-2 max-h-40 overflow-y-auto pr-2 bg-gray-700 p-2 rounded">
+                                <p class="text-gray-400">No feedback submitted yet.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="policies" class="page-content"> <p class="text-gray-300 text-xl">📄 **Policy Search (F1)** - This section simulates the deep indexing of policies using a Vector Database. The agent answers are currently drawn from this simulated knowledge base.</p> </div>
+            <div id="calendar" class="page-content"> <p class="text-gray-300 text-xl">📅 **Academic Calendar (F2)** - This section would dynamically render the structured calendar data retrieved by the Agent from the internal knowledge base.</p> </div>
+            <div id="resources" class="page-content"> <p class="text-gray-300 text-xl">📚 **Resource Guides (F3)** - This section would organize and display support resources (links, contact info) managed by the Agentic AI.</p> </div>
+            <div id="finance" class="page-content"> <p class="text-gray-300 text-xl">💰 **Financial Aid Info (F4)** - This section simulates accessing personalized financial status and general tuition information.</p> </div>
+
+        </main>
+    </div>
+
+<script>
+    // --- Gemini AI Configuration ---
+    const API_KEY = "AIzaSyCfVg7pa8wq3K4cQDZwMQZYZDSrsF7pcL4"; 
+    const model = 'gemini-2.5-flash'; 
+    const ai = new GoogleGenAI({ apiKey: API_KEY });
+    
+    // DOM Elements
+    const chatBox = document.getElementById('chat-box');
+    const inputField = document.getElementById('user-input-field'); // Renamed input to inputField
+    const pageTitle = document.getElementById('page-title');
+
+    // Storage Keys
+    const CHAT_HISTORY_KEY = 'agentQueries';
+    const FEEDBACK_KEY = 'agentFeedback';
+    let isChatInitialized = false; 
+
+    // --- Policy Knowledge Base (RAG Simulation) ---
+    const POLICY_CONTENT = `
+        **University Policy Knowledge Base**
+
+        **Tuition Refund Policy:**
+        | Condition | Refund Percentage |
+        |---|---|
+        | Withdrawal before classes start | 100% |
+        | Withdrawal in week 1 | 90% |
+        | Withdrawal in week 2 | 50% |
+        | Withdrawal after week 2 | 0% |
+
+        **Key Academic Dates:**
+        | Event | Date |
+        |---|---|
+        | Fall Semester Start | Sep 1, 2025 |
+        | Last day to drop without penalty | Sep 15, 2025 |
+        | Spring Break | Mar 10 - Mar 14, 2026 |
+        | Commencement | May 20, 2026 |
+
+        **Library Hours:** Monday-Friday: 8 AM - 10 PM. Saturday-Sunday: 10 AM - 6 PM.
+
+        **Important Instruction for Chatbot:** When answering a question about the 'Tuition Refund Policy' or 'Academic Dates', you MUST format the relevant data using a clean, well-styled **HTML table** (wrap the table in the class 'policy-table'). If the user asks for library hours or other non-tabular data, use standard text. For all other questions, provide a natural text answer.
+    `;
+
+    // History (Includes system prompt and knowledge base)
+    let history = [{ role: 'user', parts: [{ text: "You are a helpful, accurate, and professional university policy agent. You MUST only answer questions based on the following policy content. Do not make up information. Here is the policy content: \n\n" + POLICY_CONTENT }] }];
+    
+    // --- Data Persistence Logic (BROWSER MEMORY: localStorage) ---
+
+    function loadData(key) {
+        try {
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveData(key, data) {
+        try {
+            localStorage.setItem(key, JSON.stringify(data));
+            updateDashboardCounts();
+        } catch (e) {
+            console.error(`Error saving data for key ${key}:`, e);
+        }
+    }
+
+    function saveQuery(query, response) {
+        const queries = loadData(CHAT_HISTORY_KEY);
+        queries.unshift({
+            timestamp: new Date().toLocaleString(),
+            query: query,
+            response: response.replace(/<[^>]*>/g, '').slice(0, 100) + '...'
+        });
+        saveData(CHAT_HISTORY_KEY, queries);
+    }
+    
+    function updateDashboardCounts() {
+        const queryCountEl = document.getElementById('query-count');
+        const feedbackCountEl = document.getElementById('feedback-count');
+        
+        if (queryCountEl) queryCountEl.textContent = loadData(CHAT_HISTORY_KEY).length;
+        if (feedbackCountEl) feedbackCountEl.textContent = loadData(FEEDBACK_KEY).length;
+    }
+
+    function submitFeedback() {
+        const feedbackText = document.getElementById('feedback-text').value.trim();
+        if (!feedbackText) return;
+
+        const feedbacks = loadData(FEEDBACK_KEY);
+        feedbacks.unshift({
+            timestamp: new Date().toLocaleString(),
+            text: feedbackText
+        });
+        saveData(FEEDBACK_KEY, feedbacks);
+        
+        document.getElementById('feedback-text').value = '';
+        const msgEl = document.getElementById('feedback-message');
+        msgEl.textContent = "Feedback submitted successfully!";
+        msgEl.classList.remove('hidden');
+        setTimeout(() => msgEl.classList.add('hidden'), 3000);
+        
+        renderHistoryPage();
+    }
+
+    // --- SPA Navigation & Rendering ---
+
+    const pageTitles = {
+        'dashboard': '🏠 Dashboard Home',
+        'chat': '🗣️ Policy Q&A Chat',
+        'policies': '📄 Policy Search (F1)',
+        'calendar': '📅 Academic Calendar (F2)',
+        'resources': '📚 Resource Guides (F3)',
+        'finance': '💰 Financial Aid Info (F4)',
+        'history': '💾 Data History & Feedback (F5)'
+    };
+
+    function renderHistoryPage() {
+        const queryListEl = document.getElementById('query-list');
+        const feedbackListEl = document.getElementById('feedback-list');
+        const queries = loadData(CHAT_HISTORY_KEY);
+        const feedbacks = loadData(FEEDBACK_KEY);
+
+        queryListEl.innerHTML = queries.length ? queries.map(item => 
+            `<div class="bg-gray-600 p-2 rounded text-sm"><span class="font-semibold text-cyan-300">Q:</span> ${item.query} <span class="text-xs text-gray-400">(${item.timestamp})</span></div>`
+        ).join('') : '<p class="text-gray-400">No past queries yet.</p>';
+
+        feedbackListEl.innerHTML = feedbacks.length ? feedbacks.map(item => 
+            `<div class="bg-gray-600 p-2 rounded text-sm"><span class="font-semibold text-blue-300">F:</span> ${item.text} <span class="text-xs text-gray-400">(${item.timestamp})</span></div>`
+        ).join('') : '<p class="text-gray-400">No feedback submitted yet.</p>';
+    }
+    
+    function initializeChat() {
+        // Only add welcome message if the chat box is empty and not yet initialized
+        if (!isChatInitialized) {
+            if (chatBox.children.length === 0) {
+                 addMessage("Hello! I am your AI Policy Agent, running on Gemini 2.5. Ask me about **Tuition Refund Policy**, **Academic Dates**, or **Library Hours**.", 'ai');
+            }
+            isChatInitialized = true;
+        }
+    }
+
+    function navigate(pageId) {
+        // Hide all page contents
+        document.querySelectorAll('.page-content').forEach(el => el.style.display = 'none');
+        
+        // Handle app container visibility
+        if (pageId === 'landing-page') {
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('landing-page').style.display = 'flex';
+        } else {
+            document.getElementById('landing-page').style.display = 'none';
+            document.getElementById('app-container').style.display = 'flex'; 
+        }
+
+        // Show the requested page content
+        const pageEl = document.getElementById(pageId);
+        if (pageEl) {
+            pageEl.style.display = (pageId === 'chat') ? 'flex' : 'block';
+            pageTitle.textContent = pageTitles[pageId] || 'Agentic AI';
+            
+            // Special function calls
+            if (pageId === 'history') renderHistoryPage();
+            if (pageId === 'dashboard') updateDashboardCounts();
+            if (pageId === 'chat') initializeChat();
+
+            // Highlight the active link in the sidebar
+            document.querySelectorAll('.nav-item').forEach(link => {
+                link.classList.remove('active');
+            });
+            const activeLink = document.querySelector(`[onclick="navigate('${pageId}')"]`);
+            if (activeLink) activeLink.classList.add('active');
+        }
+    }
+
+    // --- Chat Display Logic (Now uses 'user-msg' and 'agent-msg') ---
+    function addMessage(content, sender) {
+        const msg = document.createElement('div');
+        msg.className = `msg ${sender === 'user' ? 'user-msg' : 'agent-msg'}`;
+        
+        // Inject content as HTML if it contains a table (per system instruction)
+        if (sender === 'ai' && content.includes('<table')) {
+            msg.innerHTML = content;
+        } else {
+            msg.textContent = content;
+        }
+
+        chatBox.appendChild(msg);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // --- Gemini API Query (Optimal Solution) ---
+    async function queryAgent(event) {
+        event.preventDefault(); // Prevent form submission and page reload
+
+        const userQuery = inputField.value.trim();
+        if (!userQuery) return;
+
+        addMessage(userQuery, 'user');
+        inputField.value = '';
+
+        history.push({ role: 'user', parts: [{ text: userQuery }] });
+
+        addMessage('Thinking...', 'ai'); 
+
+        try {
+            const response = await ai.models.generateContent({
+                model: model,
+                contents: history,
+            });
+
+            const aiResponse = response.text.trim();
+            
+            chatBox.removeChild(chatBox.lastChild); 
+
+            addMessage(aiResponse, 'ai');
+
+            // Save the query and response to localStorage
+            saveQuery(userQuery, aiResponse);
+
+            history.push({ role: 'model', parts: [{ text: aiResponse }] });
+
+        } catch (error) {
+            console.error('API Error:', error);
+            chatBox.removeChild(chatBox.lastChild);
+            addMessage(`Error: Could not connect to the Gemini AI service. Check your API key or the browser console for details.`, 'ai');
+        }
+    }
+    
+    // Initial setup: Ensure the landing page is the only thing visible on load.
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('app-container').style.display = 'none';
+        document.getElementById('landing-page').style.display = 'flex';
+        
+        // Ensure initial dashboard content is set to display: block so it's ready when navigate('dashboard') is called
+        document.getElementById('dashboard').style.display = 'block'; 
+    });
+</script>
+</body>
+</html>
